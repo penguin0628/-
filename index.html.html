@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>STEEL ARENA — Online Tank Battle</title>
+<style>
+:root{--bg:#080d13;--panel:#111b25;--line:#263847;--cyan:#55e6df;--orange:#ff9d57;--muted:#8da2b2}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#172a38,#080d13 65%);color:#e8f2f6;font-family:Inter,"Segoe UI",sans-serif;min-height:100vh}
+header{height:68px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;border-bottom:1px solid #263847;background:#081018dd}
+.logo{font-weight:950;letter-spacing:3px;font-size:20px}.logo span{color:var(--cyan)}.status{font-size:12px;color:var(--muted)}.wrap{max-width:1180px;margin:24px auto;padding:0 16px;display:grid;grid-template-columns:1fr 270px;gap:16px}
+.panel{background:linear-gradient(145deg,#14212c,#0d151e);border:1px solid var(--line);border-radius:14px;box-shadow:0 16px 50px #0006}
+.arena{padding:12px}.topline{display:flex;justify-content:space-between;align-items:center;padding:5px 7px 12px;font-size:12px;color:var(--muted)}canvas{display:block;width:100%;aspect-ratio:16/10;background:#101b20;border-radius:9px;border:1px solid #31434a;touch-action:none}
+.side{padding:18px;display:flex;flex-direction:column;gap:14px}.section-title{font-size:11px;letter-spacing:2px;color:var(--muted);font-weight:800;margin-bottom:8px}
+input{width:100%;background:#08121a;border:1px solid #314655;border-radius:8px;padding:12px;color:white;font-size:14px;outline:none}input:focus{border-color:var(--cyan)}
+button{border:0;border-radius:8px;padding:12px 14px;font-weight:850;cursor:pointer;color:#061216;background:var(--cyan);transition:.15s}button:hover{filter:brightness(1.12);transform:translateY(-1px)}button.secondary{background:#263b4b;color:#eaf5fa}button.orange{background:var(--orange);color:#201006}button:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.roomcode{font-size:23px;font-weight:900;letter-spacing:4px;color:var(--cyan);text-align:center;padding:10px;background:#07131b;border-radius:8px;border:1px dashed #34505e;min-height:47px}
+.help{font-size:12px;line-height:1.6;color:var(--muted)}.players{display:flex;flex-direction:column;gap:7px}.player{display:flex;justify-content:space-between;background:#0a141d;padding:9px;border-radius:7px;font-size:12px}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;background:var(--cyan)}
+#log{font-size:11px;line-height:1.5;color:#9db1be;min-height:38px;white-space:pre-wrap}
+.hud{display:flex;gap:10px;flex-wrap:wrap}.stat{background:#0a151e;border:1px solid #263b49;border-radius:7px;padding:8px 11px;font-size:11px;color:var(--muted)}.stat b{color:#fff;font-size:14px;margin-left:5px}
+.mobile{display:none;grid-template-columns:repeat(3,54px);grid-template-rows:repeat(2,48px);gap:5px;justify-content:center;margin-top:12px}.mobile button{padding:0;background:#263b4b;color:white;font-size:18px}
+footer{text-align:center;color:#607482;font-size:11px;padding:0 12px 24px}
+@media(max-width:850px){.wrap{grid-template-columns:1fr}.side{display:grid;grid-template-columns:1fr 1fr}.side .wide{grid-column:1/-1}}
+@media(max-width:520px){header{padding:0 14px}.wrap{margin:12px auto;padding:0 9px}.side{display:flex}.mobile{display:grid}.status{font-size:10px}}
+</style>
+</head>
+<body>
+<header><div class="logo">STEEL<span> ARENA</span></div><div class="status" id="netstatus">● OFFLINE / 연결 대기</div></header>
+<main class="wrap">
+ <section class="panel arena">
+  <div class="topline"><span>TACTICAL BATTLEFIELD / 01</span><span id="matchstate">대기실</span></div>
+  <canvas id="game" width="960" height="600"></canvas>
+  <div class="topline"><div class="hud"><div class="stat">체력 <b id="hp">100</b></div><div class="stat">격파 <b id="kills">0</b></div><div class="stat">상태 <b id="ping">대기</b></div></div><span>WASD 이동 · 마우스 조준/클릭 발사</span></div>
+  <div class="mobile">
+   <span></span><button data-key="w">▲</button><span></span>
+   <button data-key="a">◀</button><button data-key="s">▼</button><button data-key="d">▶</button>
+  </div>
+ </section>
+ <aside class="panel side">
+  <div class="wide"><div class="section-title">CALLSIGN</div><input id="nickname" maxlength="12" value="COMMANDER" placeholder="닉네임"></div>
+  <div class="wide"><div class="section-title">ONLINE MULTIPLAYER</div>
+   <div class="actions"><button id="host">방 만들기</button><button id="join" class="secondary">참가하기</button></div>
+   <div style="height:8px"></div><input id="roominput" maxlength="40" placeholder="친구의 방 코드 전체 입력">
+   <div style="height:8px"></div><div class="roomcode" id="roomcode">------</div>
+   <p class="help">① 한 명은 <b>방 만들기</b>를 누르세요.<br>② 친구에게 표시된 방 코드 전체를 알려주세요.<br>③ 친구는 코드를 입력하고 <b>참가하기</b>를 누르면 됩니다.</p>
+  </div>
+  <div><div class="section-title">SQUAD STATUS</div><div class="players" id="players"><div class="player"><span><i class="dot"></i>나</span><span>대기 중</span></div></div></div>
+  <div class="wide"><div class="section-title">SYSTEM LOG</div><div id="log">전장 시스템 준비 완료. 온라인 대전을 시작하세요.</div></div>
+  <div class="wide"><button class="orange" id="reset" style="width:100%">전투 재시작</button><p class="help">온라인 연결은 PeerJS 공용 시그널링 서버와 WebRTC를 사용합니다. 두 플레이어 모두 인터넷 연결이 필요합니다.</p></div>
+ </aside>
+</main>
+<footer>STEEL ARENA · 친구와 전체 방 코드로 연결하는 실시간 탱크 대전</footer>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+(()=>{
+const c=document.getElementById('game'),ctx=c.getContext('2d'),W=c.width,H=c.height;
+const $=id=>document.getElementById(id);
+let peer=null,conn=null,isHost=false,room='',started=false,remote=null,keys={},mouse={x:700,y:300,down:false},lastSend=0,lastShot=0,kills=0;
+const obstacles=[{x:180,y:110,w:100,h:35},{x:390,y:75,w:45,h:130},{x:650,y:130,w:150,h:35},{x:110,y:360,w:45,h:130},{x:340,y:420,w:120,h:40},{x:600,y:350,w:50,h:140},{x:780,y:420,w:100,h:35},{x:465,y:260,w:40,h:80}];
+let me={x:110,y:300,a:0,hp:100,color:'#54e5df',bullets:[],name:'COMMANDER'};
+let enemy={x:840,y:300,a:Math.PI,hp:100,color:'#ff9d57',bullets:[],name:'RIVAL'};
+function log(s){$('log').textContent=s}
+function status(s){$('netstatus').textContent='● '+s}
+function name(){return $('nickname').value.trim().slice(0,12)||'TANK'}
+function setRoom(r){room=r;$('roomcode').textContent=r||'------'}
+function randomRoom(){return Math.random().toString(36).slice(2,8).toUpperCase()}
+function setupPeer(id){
+ if(!window.Peer){log('PeerJS를 불러오지 못했습니다. 인터넷 연결을 확인하세요.');return}
+ peer=new Peer(id||undefined);
+ peer.on('open',id=>{if(!id)return;if(isHost){room=id;setRoom(room);log('방 생성 완료! 표시된 방 코드를 친구에게 그대로 보내세요.');status('방 열림 · 친구 대기 중')}});
+ peer.on('connection',connection=>{if(!isHost||conn){connection.close();return}conn=connection;wire();});
+ peer.on('error',e=>{log('연결 오류: '+e.type+' — 방 코드 전체를 확인하거나 다시 시도하세요.');status('연결 오류')});
+ peer.on('disconnected',()=>status('서버 연결 끊김'));
+}
+function host(){
+ if(peer)peer.destroy();isHost=true;conn=null;setRoom('연결 중');setupPeer();
+}
+function join(){
+ const code=$('roominput').value.trim();if(code.length<4){log('친구에게 받은 방 코드 전체를 입력하세요.');return}
+ if(peer)peer.destroy();isHost=false;setRoom(code);peer=new Peer();
+ peer.on('open',()=>{conn=peer.connect(code,{reliable:true});wire()});
+ peer.on('error',e=>{log('방에 연결하지 못했습니다: '+e.type);status('연결 실패')});
+}
+function wire(){
+ conn.on('open',()=>{started=true;status('ONLINE · 연결됨');$('matchstate').textContent='실시간 대전';log('상대 탱크 접속! 전투 시작!');conn.send({type:'hello',name:name()});renderPlayers()});
+ conn.on('data',d=>{
+  if(d.type==='hello'){enemy.name=d.name||'RIVAL';conn.send({type:'hello',name:name()});renderPlayers()}
+  if(d.type==='state'){remote=d;enemy.x=d.x;enemy.y=d.y;enemy.a=d.a;enemy.hp=d.hp;enemy.name=d.name||'RIVAL';enemy.bullets=d.bullets||[];renderPlayers()}
+  if(d.type==='hit'){me.hp=Math.max(0,me.hp- d.damage);$('hp').textContent=me.hp;if(me.hp<=0){me.hp=100;me.x=isHost?110:840;me.y=300;kills++;$('kills').textContent=kills;log('격파당했습니다! 기지에서 재출격합니다.')} }
+  if(d.type==='score'){kills=d.kills;$('kills').textContent=kills}
+  if(d.type==='reset'){me.hp=100;enemy.hp=100;me.bullets=[];enemy.bullets=[]}
+ });
+ conn.on('close',()=>{started=false;status('상대 연결 끊김');$('matchstate').textContent='대기실';log('상대와 연결이 끊어졌습니다.')});
+}
+function renderPlayers(){
+ $('players').innerHTML=`<div class="player"><span><i class="dot"></i>${name()} (나)</span><span>접속 중</span></div>`+(started?`<div class="player"><span><i class="dot" style="background:var(--orange)"></i>${enemy.name}</span><span>접속 중</span></div>`:'<div class="player"><span>상대 플레이어</span><span>대기 중</span></div>');
+}
+$('host').onclick=host;$('join').onclick=join;
+$('reset').onclick=()=>{me.hp=100;enemy.hp=100;me.bullets=[];enemy.bullets=[];$('hp').textContent=100;if(conn&&conn.open)conn.send({type:'reset'});log('전투 상태를 초기화했습니다.')};
+function collides(x,y,r=17){return x<r||x>W-r||y<r||y>H-r||obstacles.some(o=>x+r>o.x&&x-r<o.x+o.w&&y+r>o.y&&y-r<o.y+o.h)}
+function shoot(tank,owner){if(Date.now()-tank.lastShot<450)return;tank.lastShot=Date.now();tank.bullets.push({x:tank.x+Math.cos(tank.a)*24,y:tank.y+Math.sin(tank.a)*24,vx:Math.cos(tank.a)*7,vy:Math.sin(tank.a)*7,owner,life:100})}
+function drawTank(t){
+ ctx.save();ctx.translate(t.x,t.y);ctx.rotate(t.a);
+ ctx.fillStyle='#05090c';ctx.fillRect(-20,-17,40,34);
+ ctx.fillStyle=t.color;ctx.fillRect(-15,-13,30,26);
+ ctx.fillStyle='#26343b';ctx.fillRect(-8,-9,17,18);
+ ctx.fillStyle=t.color;ctx.fillRect(0,-4,29,8);
+ ctx.fillStyle='#b8c9cc';ctx.fillRect(17,-2,12,4);
+ ctx.restore();
+ ctx.fillStyle='#071018';ctx.fillRect(t.x-23,t.y-29,46,5);
+ ctx.fillStyle=t.color;ctx.fillRect(t.x-23,t.y-29,46*Math.max(0,t.hp/100),5);
+ ctx.fillStyle='#dce8e9';ctx.font='11px sans-serif';ctx.textAlign='center';ctx.fillText(t.name,t.x,t.y-36);
+}
+function update(){
+ let dx=(keys.d?1:0)-(keys.a?1:0),dy=(keys.s?1:0)-(keys.w?1:0);
+ if(dx||dy){let nx=me.x+dx*2.7,ny=me.y+dy*2.7;if(!collides(nx,me.y))me.x=nx;if(!collides(me.x,ny))me.y=ny;me.a=Math.atan2(dy,dx)}
+ if(!isHost&&started){/* both clients control their own tank; positions are exchanged */}
+ if(mouse.x!==undefined)me.a=Math.atan2(mouse.y-me.y,mouse.x-me.x);
+ if(mouse.down)shoot(me,'me');
+ me.bullets.forEach(b=>{b.x+=b.vx;b.y+=b.vy;b.life--;});
+ me.bullets=me.bullets.filter(b=>b.life>0&&b.x>0&&b.x<W&&b.y>0&&b.y<H&&!obstacles.some(o=>b.x>o.x&&b.x<o.x+o.w&&b.y>o.y&&b.y<o.y+o.h));
+ if(started&&conn&&conn.open&&Date.now()-lastSend>45){conn.send({type:'state',x:me.x,y:me.y,a:me.a,hp:me.hp,name:name(),bullets:me.bullets});lastSend=Date.now()}
+ if(started&&enemy.bullets){enemy.bullets.forEach(b=>{if(Math.hypot(b.x-me.x,b.y-me.y)<18){b.life=0;me.hp=Math.max(0,me.hp-10);$('hp').textContent=me.hp;if(conn&&conn.open)conn.send({type:'hit',damage:10});if(me.hp<=0){me.hp=100;me.x=isHost?110:840;me.y=300;kills++;$('kills').textContent=kills;if(conn&&conn.open)conn.send({type:'score',kills})}}})}
+}
+function render(){
+ ctx.clearRect(0,0,W,H);
+ ctx.fillStyle='#142329';ctx.fillRect(0,0,W,H);
+ ctx.strokeStyle='#20343a';ctx.lineWidth=1;for(let x=0;x<W;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}for(let y=0;y<H;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
+ obstacles.forEach(o=>{ctx.fillStyle='#293a3d';ctx.fillRect(o.x,o.y,o.w,o.h);ctx.strokeStyle='#52645d';ctx.strokeRect(o.x+3,o.y+3,o.w-6,o.h-6);ctx.fillStyle='#35494a';for(let x=o.x+10;x<o.x+o.w-5;x+=18)ctx.fillRect(x,o.y+8,7,4)});
+ ctx.strokeStyle='#2d5555';ctx.setLineDash([8,8]);ctx.beginPath();ctx.arc(W/2,H/2,275,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+ drawTank(me);if(started)drawTank(enemy);
+ [...me.bullets,...(started?enemy.bullets:[])].forEach(b=>{ctx.fillStyle='#ffe49a';ctx.shadowColor='#ffb64d';ctx.shadowBlur=12;ctx.beginPath();ctx.arc(b.x,b.y,5,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0});
+ if(!started){ctx.fillStyle='#d8e8e8';ctx.textAlign='center';ctx.font='bold 22px sans-serif';ctx.fillText('CREATE A ROOM OR JOIN YOUR FRIEND',W/2,H/2+5);ctx.font='13px sans-serif';ctx.fillStyle='#8da2b2';ctx.fillText('방을 만들거나 친구의 방에 참가하세요',W/2,H/2+29)}
+ requestAnimationFrame(render)
+}
+function loop(){update();requestAnimationFrame(loop)}
+window.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(['w','a','s','d',' '].includes(e.key.toLowerCase()))e.preventDefault()});
+window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+c.addEventListener('mousemove',e=>{let r=c.getBoundingClientRect();mouse.x=(e.clientX-r.left)*W/r.width;mouse.y=(e.clientY-r.top)*H/r.height});
+c.addEventListener('mousedown',()=>mouse.down=true);window.addEventListener('mouseup',()=>mouse.down=false);
+document.querySelectorAll('[data-key]').forEach(b=>{let k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
+me.name=name();$('nickname').addEventListener('change',renderPlayers);render();loop();
+})();
+</script>
+</body>
+</html>
